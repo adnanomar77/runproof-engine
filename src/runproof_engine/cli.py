@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import argparse
 import json
@@ -45,6 +45,23 @@ def build_parser() -> argparse.ArgumentParser:
     diff_parser.add_argument("left", type=Path)
     diff_parser.add_argument("right", type=Path)
     diff_parser.add_argument("--json", action="store_true", dest="as_json")
+
+    diagnose_parser = subparsers.add_parser("diagnose", help="causally diagnose differences between two run artifacts")
+    diagnose_parser.add_argument("left", type=Path)
+    diagnose_parser.add_argument("right", type=Path)
+    diagnose_parser.add_argument("--json", action="store_true", dest="as_json")
+
+    export_parser = subparsers.add_parser("export-mlflow", help="export a run artifact to MLflow")
+    export_parser.add_argument("artifact", type=Path)
+    export_parser.add_argument("--experiment", default="runproof")
+    export_parser.add_argument("--tracking-uri", default=None)
+
+    replay_docker = subparsers.add_parser("replay-docker", help="replay a workflow inside an isolated Docker container")
+    replay_docker.add_argument("artifact", type=Path)
+    replay_docker.add_argument("--image", default="python:3.12-slim")
+    replay_docker.add_argument("--allow-network", action="store_true")
+    replay_docker.add_argument("docker_command", nargs=argparse.REMAINDER)
+
     return parser
 
 
@@ -56,6 +73,12 @@ def main(argv: list[str] | None = None) -> int:
             return _run_script(args)
         if args.command == "replay":
             return _replay_script(args)
+        if args.command == "diagnose":
+            return _diagnose(args)
+        if args.command == "export-mlflow":
+            return _export_mlflow(args)
+        if args.command == "replay-docker":
+            return _replay_docker(args)
         if args.command == "inspect":
             run = load_run(args.path)
             payload = run.manifest
@@ -78,6 +101,59 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, KeyError) as error:
         print(f"runproof: {error}", file=sys.stderr)
         return 2
+
+
+def _diagnose(args: argparse.Namespace) -> int:
+    from .diagnostics.engine import diagnose_manifests
+
+    left = load_run(args.left)
+    right = load_run(args.right)
+    result = diagnose_manifests(left.manifest, right.manifest)
+    if result is None:
+        print("No diagnostic difference found.")
+        return 0
+    if args.as_json:
+        print(json.dumps({
+            "step": result.step_name,
+            "category": result.category,
+            "suggestion": result.suggestion,
+            "evidence": result.evidence,
+        }, indent=2, ensure_ascii=False))
+    else:
+        print(f"step: {result.step_name}")
+        print(f"category: {result.category}")
+        print(f"suggestion: {result.suggestion}")
+    return 0
+
+
+def _export_mlflow(args: argparse.Namespace) -> int:
+    from .exporters.mlflow_export import export_to_mlflow
+
+    run_id = export_to_mlflow(
+        args.artifact,
+        experiment_name=args.experiment,
+        tracking_uri=args.tracking_uri,
+    )
+    print(f"Logged to MLflow run_id={run_id}")
+    return 0
+
+
+def _replay_docker(args: argparse.Namespace) -> int:
+    from .runners import get_runner
+
+    command = list(args.docker_command)
+    if command and command[0] == "--":
+        command = command[1:]
+    if not command:
+        print("runproof: replay-docker requires a command after --", file=sys.stderr)
+        return 2
+    runner = get_runner("docker")(image=args.image)
+    result = runner.replay(args.artifact, command, allow_network=args.allow_network)
+    if result.stdout:
+        print(result.stdout)
+    if result.stderr:
+        print(result.stderr, file=sys.stderr)
+    return result.returncode
 
 
 def _execute_script(args: argparse.Namespace, *, name: str | None = None) -> tuple[Any, int]:
@@ -141,3 +217,4 @@ def _inspect_text(run: LoadedRun) -> str:
         f"outputs: {len(manifest.get('outputs', []))}",
         f"checks: {len(manifest.get('checks', []))}",
     ])
+
