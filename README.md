@@ -1,4 +1,4 @@
-# RunProof
+﻿# RunProof
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22072586.svg)](https://doi.org/10.5281/zenodo.22072586)
 
@@ -100,6 +100,36 @@ print(comparison.render())
 ```
 
 Without a runner, `replay()` verifies the captured artifact and reports `replay_ready`; it does not silently re-execute arbitrary Python. To perform a real replay, provide a user-controlled runner that invokes the original workflow and returns the new artifact. The resulting run can then be compared with the previous run to identify evidence-backed changes.
+
+## Causal diagnostics, MLflow export, Docker replay, and drift reports
+
+RunProof ships four optional capabilities that build on the recorded manifest:
+
+### Causal diagnosis
+
+`runproof diagnose <left> <right>` compares two artifacts step by step and reports the first step whose inputs or code diverged, plus a concrete suggestion:
+
+```
+step: total
+category: input
+suggestion: Compare input values between the two runs; pin the original inputs if needed.
+```
+
+Add `--json` for machine-readable output.
+
+### MLflow export
+
+`runproof export-mlflow <artifact> --experiment <name>` uploads `manifest.json`, `provenance.json`, and `environment.lock.json` to MLflow as artifacts and records input fingerprints as params. Raw input values are never uploaded.
+
+Install with `pip install mlflow` and optionally pass `--tracking-uri`.
+
+### Docker replay
+
+`runproof replay-docker <artifact> -- python script.py` re-executes a workflow inside an isolated container. The artifact directory is mounted read-only at `/runproof`, and networking is disabled by default (`--allow-network` opts in).
+
+### Drift reporting
+
+`runproof_engine.replay_modes.drift_report(original, replayed, tolerance=1e-6)` classifies output differences into identical, within-tolerance numeric drift, and real mismatches, so strict/tolerant/structural comparisons can be layered on top of `replay`.
 
 ## Statuses
 

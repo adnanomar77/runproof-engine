@@ -1,4 +1,4 @@
-"""Automatic runtime observation for RunProof contexts.
+﻿"""Automatic runtime observation for RunProof contexts.
 
 The observer records bounded Python execution events. It is intentionally not a
 sandbox and does not serialize local variables or arbitrary object state.
@@ -12,7 +12,7 @@ import threading
 import weakref
 from pathlib import Path
 from types import FrameType, TracebackType
-from typing import Any
+from typing import Any, ClassVar
 
 from .adapters import Adapter, default_adapters
 from .core import RunContext
@@ -29,7 +29,7 @@ class AutoCapture:
 
     _audit_lock = threading.Lock()
     _audit_installed = False
-    _active_observers: weakref.WeakSet[AutoCapture] = weakref.WeakSet()
+    _active_observers: ClassVar[weakref.WeakSet[AutoCapture]] = weakref.WeakSet()
     _audit_events = frozenset({
         "open",
         "os.open",
@@ -332,3 +332,5 @@ def auto_run(name: str, **kwargs: Any) -> AutoCapture:
     }
     context = RunContext(name, **kwargs)
     return AutoCapture(context, **capture_options)
+
+
