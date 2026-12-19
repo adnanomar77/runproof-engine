@@ -1,6 +1,6 @@
-﻿import pytest
-from pathlib import Path
-import json
+﻿import json
+
+import pytest
 
 mlflow = pytest.importorskip("mlflow")
 
