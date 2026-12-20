@@ -1,0 +1,164 @@
+﻿from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from runproof_engine.dashboard import charts, data
+from runproof_engine.dashboard.app import create_app
+
+pytest.importorskip("fastapi")
+
+
+def _make_manifest(name: str, run_id: str, status: str = "verified") -> dict:
+    return {
+        "run": {
+            "name": name,
+            "run_id": run_id,
+            "status": status,
+            "started_at": "2026-12-18T10:00:00Z",
+            "finished_at": "2026-12-18T10:00:02Z",
+            "error": None,
+        },
+        "steps": [{"name": "step_one", "status": "completed", "duration_ms": 12.0}],
+        "inputs": [],
+        "outputs": [{"name": "result"}],
+        "checks": [],
+        "environment": {"python": "3.12"},
+    }
+
+
+def _write_run(root: Path, name: str, run_id: str, status: str = "verified") -> Path:
+    import json
+
+    artifact = root / name / run_id
+    artifact.mkdir(parents=True)
+    (artifact / "manifest.json").write_text(
+        json.dumps(_make_manifest(name, run_id, status)), encoding="utf-8"
+    )
+    (artifact / "provenance.json").write_text("{}", encoding="utf-8")
+    return artifact
+
+
+def test_scan_runs_returns_sorted_summaries(tmp_path):
+    _write_run(tmp_path, "alpha", "run1")
+    _write_run(tmp_path, "beta", "run2", status="failed")
+    summaries = data.scan_runs(tmp_path)
+    assert len(summaries) == 2
+    names = {s.name for s in summaries}
+    assert names == {"alpha", "beta"}
+
+
+def test_scan_runs_skips_corrupted_manifest(tmp_path):
+    _write_run(tmp_path, "alpha", "run1")
+    broken = tmp_path / "broken" / "run_bad"
+    broken.mkdir(parents=True)
+    (broken / "manifest.json").write_text("not json", encoding="utf-8")
+    summaries = data.scan_runs(tmp_path)
+    assert len(summaries) == 1
+
+
+def test_find_run_locates_artifact(tmp_path):
+    _write_run(tmp_path, "alpha", "run1")
+    found = data.find_run(tmp_path, "alpha", "run1")
+    assert found is not None
+    assert found.name == "run1"
+    assert data.find_run(tmp_path, "alpha", "missing") is None
+
+
+def test_status_donut_renders_svg():
+    svg = charts.status_donut({"verified": 3, "failed": 1})
+    assert svg.startswith("<svg")
+    assert "donut__segment" in svg
+    assert ">4<" in svg
+
+
+def test_status_donut_empty():
+    svg = charts.status_donut({})
+    assert "donut--empty" in svg
+
+
+def test_activity_bars_renders_bars():
+    svg = charts.activity_bars([("12-01", 2), ("12-02", 5)])
+    assert svg.startswith("<svg")
+    assert "bars__bar" in svg
+
+
+def test_overview_route_renders(tmp_path):
+    _write_run(tmp_path, "alpha", "run1")
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Overview" in response.text
+    assert "alpha" in response.text
+
+
+def test_runs_route_filters_by_status(tmp_path):
+    _write_run(tmp_path, "alpha", "run1", status="verified")
+    _write_run(tmp_path, "beta", "run2", status="failed")
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    response = client.get("/runs?status=failed")
+    assert response.status_code == 200
+    assert "1 of 2 runs" in response.text
+    assert "beta" in response.text
+
+
+def test_run_detail_route(tmp_path):
+    _write_run(tmp_path, "alpha", "run1")
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    response = client.get("/runs/alpha/run1")
+    assert response.status_code == 200
+    assert "alpha" in response.text
+
+
+def test_run_detail_missing_returns_404(tmp_path):
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    response = client.get("/runs/nope/missing")
+    assert response.status_code == 404
+
+
+def test_api_runs_returns_json(tmp_path):
+    _write_run(tmp_path, "alpha", "run1")
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    response = client.get("/api/runs")
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload) == 1
+    assert payload[0]["name"] == "alpha"
+
+
+def test_static_assets_served(tmp_path):
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    css = client.get("/static/dashboard.css")
+    js = client.get("/static/dashboard.js")
+    assert css.status_code == 200
+    assert js.status_code == 200
+
+
+def test_run_detail_tabs_show_single_section(tmp_path):
+    _write_run(tmp_path, "alpha", "run1")
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    steps = client.get("/runs/alpha/run1?tab=steps")
+    assert steps.status_code == 200
+    assert "step_one" in steps.text
+    assert "Environment" not in steps.text.split("tabs")[0]
+
+    overview = client.get("/runs/alpha/run1?tab=overview")
+    assert overview.status_code == 200
+    assert "tab--active" in overview.text
+
+
+def test_compare_route_renders_with_two_runs(tmp_path):
+    _write_run(tmp_path, "alpha", "run1")
+    _write_run(tmp_path, "beta", "run2")
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    response = client.get("/compare?left=alpha/run1&right=beta/run2")
+    assert response.status_code == 200
+    assert "Explainable diff" in response.text

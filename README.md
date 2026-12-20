@@ -131,6 +131,26 @@ Install with `pip install mlflow` and optionally pass `--tracking-uri`.
 
 `runproof_engine.replay_modes.drift_report(original, replayed, tolerance=1e-6)` classifies output differences into identical, within-tolerance numeric drift, and real mismatches, so strict/tolerant/structural comparisons can be layered on top of `replay`.
 
+## Local dashboard
+
+RunProof ships an optional, fully local, read-only web dashboard. It needs no cloud account, no network, and no external assets: the HTML, CSS, and server-side SVG charts are bundled with the package.
+
+```
+pip install "runproof-engine[dashboard]"
+runproof dashboard --root runs
+```
+
+The dashboard binds to `127.0.0.1:8765` by default and opens your browser. Use `--host`, `--port`, and `--no-browser` to change that.
+
+Pages:
+
+- **Overview** — run counts, status distribution, activity over the last 14 days, recent runs.
+- **Runs** — filterable table of every run in the archive (query and status).
+- **Run detail** — tabbed view of steps, inputs/outputs, checks, environment, and provenance.
+- **Compare** — pick two runs to see the explainable diff and the root-cause diagnosis side by side.
+
+The dashboard reads `runs/**/manifest.json` directly. It does not write to the archive, does not execute user code, and never sends data off the machine.
+
 ## Statuses
 
 - `verified`: execution completed and all declared checks passed with no recorded evidence boundary.

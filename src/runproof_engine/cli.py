@@ -62,6 +62,12 @@ def build_parser() -> argparse.ArgumentParser:
     replay_docker.add_argument("--allow-network", action="store_true")
     replay_docker.add_argument("docker_command", nargs=argparse.REMAINDER)
 
+    dashboard_parser = subparsers.add_parser("dashboard", help="launch the local read-only dashboard")
+    dashboard_parser.add_argument("--root", type=Path, default=Path("runs"))
+    dashboard_parser.add_argument("--host", default="127.0.0.1")
+    dashboard_parser.add_argument("--port", type=int, default=8765)
+    dashboard_parser.add_argument("--no-browser", action="store_true")
+
     return parser
 
 
@@ -79,6 +85,8 @@ def main(argv: list[str] | None = None) -> int:
             return _export_mlflow(args)
         if args.command == "replay-docker":
             return _replay_docker(args)
+        if args.command == "dashboard":
+            return _dashboard(args)
         if args.command == "inspect":
             run = load_run(args.path)
             payload = run.manifest
@@ -154,6 +162,23 @@ def _replay_docker(args: argparse.Namespace) -> int:
     if result.stderr:
         print(result.stderr, file=sys.stderr)
     return result.returncode
+
+
+def _dashboard(args: argparse.Namespace) -> int:
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from .dashboard.app import create_app
+
+    app = create_app(args.root.expanduser().resolve())
+    url = f"http://{args.host}:{args.port}/"
+    if not args.no_browser:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    print(f"RunProof dashboard listening on {url}")
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    return 0
 
 
 def _execute_script(args: argparse.Namespace, *, name: str | None = None) -> tuple[Any, int]:
