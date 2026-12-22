@@ -115,12 +115,28 @@ def scan_runs(root: Path) -> list[RunSummary]:
 
 
 def find_run(root: Path, name: str, run_id: str) -> Path | None:
-    """Locate a run's artifact directory by (name, run_id)."""
+    """Locate a run's artifact directory by (name, run_id).
+
+    Both ``name`` and ``run_id`` come from URL path parameters and are treated
+    as untrusted input. The resolved candidate must stay inside ``root``;
+    anything that escapes via ``..`` or an absolute segment is rejected.
+    """
     root = root.expanduser().resolve()
-    candidate = root / name / run_id
+    try:
+        candidate = (root / name / run_id).resolve()
+    except (OSError, ValueError):
+        return None
+    if not candidate.is_relative_to(root):
+        return None
     if (candidate / MANIFEST_FILENAME).exists():
         return candidate
     for manifest_path in root.rglob(MANIFEST_FILENAME):
+        try:
+            resolved = manifest_path.resolve()
+        except (OSError, ValueError):
+            continue
+        if not resolved.is_relative_to(root):
+            continue
         if manifest_path.parent.name == run_id:
             return manifest_path.parent
     return None

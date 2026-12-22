@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import subprocess
+import subprocess  # nosec B404 - required to invoke the docker CLI
 from pathlib import Path
 
 
@@ -30,5 +30,8 @@ class DockerRunner:
             cmd += ["--network", "none"]
         cmd += [self.image, *command]
 
-        return subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=self.timeout)
+        # list-form argv without shell=True; no untrusted shell interpolation
+        return subprocess.run(  # nosec B603
+            cmd, check=False, capture_output=True, text=True, timeout=self.timeout
+        )
 

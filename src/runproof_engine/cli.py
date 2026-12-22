@@ -67,6 +67,23 @@ def build_parser() -> argparse.ArgumentParser:
     dashboard_parser.add_argument("--host", default="127.0.0.1")
     dashboard_parser.add_argument("--port", type=int, default=8765)
     dashboard_parser.add_argument("--no-browser", action="store_true")
+    dashboard_parser.add_argument("--allow-non-local", action="store_true", help="allow binding to a non-loopback host (no authentication)")
+
+    sign_parser = subparsers.add_parser("sign", help="sign a run artifact with an Ed25519 proof")
+    sign_parser.add_argument("artifact", type=Path)
+    sign_parser.add_argument("--key-dir", type=Path, default=None)
+
+    verify_proof_parser = subparsers.add_parser("verify-proof", help="verify a signed proof")
+    verify_proof_parser.add_argument("artifact", type=Path)
+    verify_proof_parser.add_argument("--public-key", type=Path, default=None, help="path to a trusted Ed25519 public key PEM")
+    verify_proof_parser.add_argument("--allow-untrusted", action="store_true", help="verify internal consistency only (no authenticity check)")
+    verify_proof_parser.add_argument("--json", action="store_true", dest="as_json")
+
+    score_parser = subparsers.add_parser("score", help="compute an Evidence Completeness Score")
+    score_parser.add_argument("artifact", type=Path)
+    score_parser.add_argument("--public-key", type=Path, default=None, help="trusted Ed25519 public key PEM for the proof bonus")
+    score_parser.add_argument("--json", action="store_true", dest="as_json")
+    score_parser.add_argument("--write", action="store_true", help="save the score as evidence_score.json")
 
     return parser
 
@@ -87,6 +104,12 @@ def main(argv: list[str] | None = None) -> int:
             return _replay_docker(args)
         if args.command == "dashboard":
             return _dashboard(args)
+        if args.command == "sign":
+            return _sign(args)
+        if args.command == "verify-proof":
+            return _verify_proof(args)
+        if args.command == "score":
+            return _score(args)
         if args.command == "inspect":
             run = load_run(args.path)
             payload = run.manifest
@@ -164,6 +187,67 @@ def _replay_docker(args: argparse.Namespace) -> int:
     return result.returncode
 
 
+def _score(args: argparse.Namespace) -> int:
+    from .proof import compute_score, write_score
+
+    artifact = args.artifact.expanduser().resolve()
+    public_key_pem = args.public_key.read_text(encoding="utf-8") if args.public_key else None
+    result = compute_score(artifact, public_key_pem=public_key_pem)
+    if args.write:
+        write_score(artifact, result)
+    if args.as_json:
+        print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+    else:
+        print(f"score: {result.score}/100 (grade {result.grade})")
+        for finding in result.findings:
+            mark = "ok" if finding.passed else "missing"
+            print(f"  [{mark}] {finding.code}: {finding.points}/{finding.max_points} — {finding.description}")
+    return 0
+
+
+def _sign(args: argparse.Namespace) -> int:
+    from .proof import create_proof, ensure_keypair, write_proof
+
+    artifact = args.artifact.expanduser().resolve()
+    if not artifact.is_dir():
+        print(f"runproof: not a directory: {artifact}", file=sys.stderr)
+        return 2
+    try:
+        keypair = ensure_keypair(args.key_dir)
+        document = create_proof(artifact, keypair)
+        path = write_proof(artifact, document)
+    except Exception as error:  # noqa: BLE001 - surface any proof error to the CLI
+        print(f"runproof: sign failed: {error}", file=sys.stderr)
+        return 2
+    print(f"signed: {path}")
+    print(f"chain_root: {document.chain_root}")
+    print(f"manifest_sha256: {document.manifest_sha256}")
+    return 0
+
+
+def _verify_proof(args: argparse.Namespace) -> int:
+    from .proof import verify_artifact
+
+    artifact = args.artifact.expanduser().resolve()
+    public_key_pem = args.public_key.read_text(encoding="utf-8") if args.public_key else None
+    report = verify_artifact(
+        artifact,
+        public_key_pem=public_key_pem,
+        require_trusted_key=not args.allow_untrusted,
+    )
+    if args.as_json:
+        print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))
+    else:
+        print(f"ok: {report.ok}")
+        print(f"signature: {report.signature_ok}")
+        print(f"chain: {report.chain_ok}")
+        print(f"manifest: {report.manifest_ok}")
+        print(f"checked_files: {report.checked_files}")
+        for err in report.errors:
+            print(f"error: {err}")
+    return 0 if report.ok else 2
+
+
 def _dashboard(args: argparse.Namespace) -> int:
     import threading
     import webbrowser
@@ -171,6 +255,20 @@ def _dashboard(args: argparse.Namespace) -> int:
     import uvicorn
 
     from .dashboard.app import create_app
+
+    loopback_hosts = {"127.0.0.1", "localhost", "::1"}
+    if args.host not in loopback_hosts:
+        print(
+            "runproof: warning: the dashboard has no authentication. "
+            f"Binding to {args.host!r} exposes it to other machines on the network.",
+            file=sys.stderr,
+        )
+        if not args.allow_non_local:
+            print(
+                "runproof: refusing to bind to a non-loopback host without --allow-non-local.",
+                file=sys.stderr,
+            )
+            return 2
 
     app = create_app(args.root.expanduser().resolve())
     url = f"http://{args.host}:{args.port}/"

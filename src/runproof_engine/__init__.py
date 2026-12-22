@@ -1,4 +1,4 @@
-﻿from .adapters import Adapter, AdapterInfo, UrllibAdapter, default_adapters
+from .adapters import Adapter, AdapterInfo, UrllibAdapter, default_adapters
 from .auto import AutoCapture, auto_run
 from .core import (
     CheckRecord,
@@ -79,5 +79,5 @@ __all__ = [
     "verified",
 ]
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 

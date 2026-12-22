@@ -131,6 +131,33 @@ Install with `pip install mlflow` and optionally pass `--tracking-uri`.
 
 `runproof_engine.replay_modes.drift_report(original, replayed, tolerance=1e-6)` classifies output differences into identical, within-tolerance numeric drift, and real mismatches, so strict/tolerant/structural comparisons can be layered on top of `replay`.
 
+## Proof Integrity
+
+Sign a run artifact with Ed25519 and verify it later against a trusted public key.
+
+```
+pip install "runproof-engine[proof]"
+
+runproof sign runs/demo/20261219T052217Z-150fb59e5d
+runproof verify-proof runs/demo/20261219T052217Z-150fb59e5d --public-key ~/.runproof/keys/ed25519_public.pem
+runproof score runs/demo/20261219T052217Z-150fb59e5d --public-key ~/.runproof/keys/ed25519_public.pem
+```
+
+`sign` writes `proof.json` containing an ordered hash chain over **every** file in the artifact (except `proof.json` itself), the manifest digest, the public key, and a `key_id`.
+
+`verify-proof` **requires** `--public-key`. An embedded key inside `proof.json` can be replaced by anyone who re-signs the manifest, so verification without a trusted key is refused. Pass `--allow-untrusted` to check internal consistency only (explicitly weaker).
+
+`score` computes an **Evidence Completeness Score** (0-100, grades A-F) with per-criterion findings. It measures how complete the recorded evidence is — it is not a probability that a result is correct.
+
+An independent verifier with no dependency on `runproof_engine` ships in the package:
+
+```
+python -m runproof_engine.proof.standalone_verify runs/demo/20261219T052217Z-150fb59e5d \
+    --public-key ~/.runproof/keys/ed25519_public.pem
+```
+
+See `SECURITY.md` and `THREAT_MODEL.md` for the trust anchors and what signing does and does not guarantee.
+
 ## Local dashboard
 
 RunProof ships an optional, fully local, read-only web dashboard. It needs no cloud account, no network, and no external assets: the HTML, CSS, and server-side SVG charts are bundled with the package.

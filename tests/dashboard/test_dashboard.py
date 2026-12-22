@@ -162,3 +162,44 @@ def test_compare_route_renders_with_two_runs(tmp_path):
     response = client.get("/compare?left=alpha/run1&right=beta/run2")
     assert response.status_code == 200
     assert "Explainable diff" in response.text
+
+
+def test_find_run_rejects_path_traversal(tmp_path):
+    _write_run(tmp_path, "alpha", "run1")
+    assert data.find_run(tmp_path, "..", "..") is None
+    assert data.find_run(tmp_path, "..", "alpha") is None
+    assert data.find_run(tmp_path, "alpha", "..") is None
+    assert data.find_run(tmp_path, "..\\outside", "run1") is None
+    assert data.find_run(tmp_path, str(tmp_path.parent), "run1") is None
+
+
+def test_find_run_accepts_normal_names(tmp_path):
+    _write_run(tmp_path, "alpha", "run1")
+    found = data.find_run(tmp_path, "alpha", "run1")
+    assert found is not None
+    assert found.name == "run1"
+
+
+def test_security_headers_present(tmp_path):
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.headers.get("X-Content-Type-Options") == "nosniff"
+    assert response.headers.get("X-Frame-Options") == "DENY"
+    assert response.headers.get("Referrer-Policy") == "no-referrer"
+    assert "default-src 'self'" in response.headers.get("Content-Security-Policy", "")
+
+
+def test_trusted_host_rejects_unknown_host(tmp_path):
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    response = client.get("/", headers={"host": "evil.example.com"})
+    assert response.status_code == 400
+
+
+def test_trusted_host_accepts_localhost(tmp_path):
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    response = client.get("/", headers={"host": "localhost"})
+    assert response.status_code == 200

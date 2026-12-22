@@ -1,4 +1,79 @@
-# Changelog
+﻿# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.4.0] - 2026-12-22
+
+### Added
+
+- **Proof Integrity** (`runproof_engine.proof`): Ed25519 signing, ordered hash
+  chain, and an independent verifier for run artifacts.
+  - `runproof sign <artifact>` writes `proof.json` signed with the key in
+    `~/.runproof/keys/` (override with `RUNPROOF_KEY_DIR`).
+  - `runproof verify-proof <artifact> --public-key <pem>` verifies a proof
+    against a trusted public key. Verification without a trusted key is
+    refused by design.
+  - `runproof score <artifact>` computes an Evidence Completeness Score
+    (0–100, grades A–F) with per-criterion findings. It measures evidence
+    completeness, not the correctness of a result.
+  - `standalone_verify.py` verifies a proof with only Python and
+    `cryptography`, without importing `runproof_engine`.
+  - `proof.json` carries `key_id` (16-char SHA-256 prefix of the public key),
+    `chain_root`, and `manifest_sha256`.
+- **Local dashboard** (`runproof_engine.dashboard`): read-only web UI over the
+  run archive, fully offline.
+  - `runproof dashboard --root runs` serves Overview, Runs, Run detail (tabbed),
+    and Compare pages on `127.0.0.1:8765`.
+  - Server-side SVG charts (status donut, activity bars); no external assets or
+    CDN.
+  - Command palette (`Ctrl+K`), dark/light theme toggle, copy-path buttons.
+  - Extra: `pip install "runproof-engine[dashboard]"`.
+- New extras: `dashboard`, `proof`.
+
+### Security
+
+- The hash chain now covers **every file** in the artifact directory except
+  `proof.json`. Files added after signing are reported as errors.
+- `find_run` rejects path traversal (`..`, absolute segments) with
+  `Path.is_relative_to(root)` (CWE-22).
+- Dashboard sends a strict Content-Security-Policy plus `nosniff`,
+  `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer`.
+- Dashboard restricts the `Host` header with `TrustedHostMiddleware`.
+- Binding the dashboard to a non-loopback host now requires
+  `--allow-non-local` and prints an explicit warning (no authentication).
+- Documented accepted risk: CVE-2026-137940 (Pillow 13.0.0) reaches development
+  environments transitively; no fix is available on PyPI yet. See
+  `SECURITY.md`.
+
+### Changed
+
+- `verify_artifact` requires a trusted public key by default
+  (`require_trusted_key=True`); pass `require_trusted_key=False` to opt into the
+  weaker internal-consistency check.
+- `score` takes an optional `public_key_pem`; the proof bonus is described as
+  trusted or untrusted accordingly.
+- CI installs the `proof` extra so proof tests run on every Python version and
+  OS in the matrix.
+
+### Documentation
+
+- New: `SECURITY.md`, `THREAT_MODEL.md`, this changelog.
+- README: local dashboard section.
+
+## [0.3.0] - 2026-12-19
+
+### Added
+
+- `runproof diagnose <left> <right>` — causal diagnosis between two runs.
+- `runproof export-mlflow <artifact>` — upload artifacts and input fingerprints
+  to MLflow.
+- `runproof replay-docker <artifact> -- <command>` — isolated Docker replay with
+  networking disabled by default.
+- `runproof_engine.replay_modes` — `ReplayMode` and `drift_report`.
 
 ## 0.2.0 — automatic observation and boundary-aware replay
 
@@ -45,3 +120,8 @@ This patch resolves relative run roots before artifact creation. Outputs now rem
 This release contains the first complete local core of RunProof: named run contexts, real file fingerprints, explicit input capture, bounded and redacted summaries, CSV and JSONL metadata, function source fingerprints, environment snapshots, step tracing, output artifacts, assertions, policy authorization, real HTTP request recording, integrity manifests, replay readiness checks, replay comparison hooks, Explainable Diff, CLI inspection, verification, and run comparison.
 
 The core intentionally does not pretend to instrument arbitrary Python automatically or to reproduce arbitrary runtime state without a workflow runner. Cloud publishing, package installation, shell execution, and specialized adapters remain explicit extension points protected by policy.
+
+[Unreleased]: https://github.com/adnanomar77/runproof-engine/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/adnanomar77/runproof-engine/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/adnanomar77/runproof-engine/releases/tag/v0.3.0
+[0.2.0]: https://github.com/adnanomar77/runproof-engine/releases/tag/v0.2.0
