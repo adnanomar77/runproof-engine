@@ -76,6 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
     verify_proof_parser = subparsers.add_parser("verify-proof", help="verify a signed proof")
     verify_proof_parser.add_argument("artifact", type=Path)
     verify_proof_parser.add_argument("--public-key", type=Path, default=None, help="path to a trusted Ed25519 public key PEM")
+    verify_proof_parser.add_argument("--revoked", type=Path, default=None, help="path to a revoked.json list of key ids")
     verify_proof_parser.add_argument("--allow-untrusted", action="store_true", help="verify internal consistency only (no authenticity check)")
     verify_proof_parser.add_argument("--json", action="store_true", dest="as_json")
 
@@ -84,6 +85,15 @@ def build_parser() -> argparse.ArgumentParser:
     score_parser.add_argument("--public-key", type=Path, default=None, help="trusted Ed25519 public key PEM for the proof bonus")
     score_parser.add_argument("--json", action="store_true", dest="as_json")
     score_parser.add_argument("--write", action="store_true", help="save the score as evidence_score.json")
+
+    init_parser = subparsers.add_parser("init", help="create the signing key pair (or show the existing one)")
+    init_parser.add_argument("--key-dir", type=Path, default=None)
+    init_parser.add_argument("--force", action="store_true", help="replace an existing key pair")
+    init_parser.add_argument("--json", action="store_true", dest="as_json")
+
+    rotate_parser = subparsers.add_parser("rotate", help="generate a new signing key pair and revoke the old one")
+    rotate_parser.add_argument("--key-dir", type=Path, default=None)
+    rotate_parser.add_argument("--json", action="store_true", dest="as_json")
 
     return parser
 
@@ -110,6 +120,10 @@ def main(argv: list[str] | None = None) -> int:
             return _verify_proof(args)
         if args.command == "score":
             return _score(args)
+        if args.command == "init":
+            return _init(args)
+        if args.command == "rotate":
+            return _rotate(args)
         if args.command == "inspect":
             run = load_run(args.path)
             payload = run.manifest
@@ -188,6 +202,81 @@ def _replay_docker(args: argparse.Namespace) -> int:
     return result.returncode
 
 
+def _rotate(args: argparse.Namespace) -> int:
+    from .proof import (
+        REVOKED_FILENAME,
+        default_key_dir,
+        key_id_from_public_pem,
+        load_revoked,
+        rotate_keypair,
+    )
+
+    key_dir = (args.key_dir or default_key_dir()).expanduser()
+    pair = rotate_keypair(key_dir)
+    new_key_id = key_id_from_public_pem(pair.public_bytes_pem().decode("ascii"))
+    revoked = sorted(load_revoked(key_dir / REVOKED_FILENAME))
+    if args.as_json:
+        print(json.dumps({
+            "key_dir": str(key_dir),
+            "new_key_id": new_key_id,
+            "revoked": revoked,
+        }, indent=2, ensure_ascii=False))
+    else:
+        print(f"new key_id: {new_key_id}")
+        print(f"key_dir: {key_dir}")
+        if revoked:
+            print(f"revoked: {', '.join(revoked)}")
+    return 0
+
+
+def _init(args: argparse.Namespace) -> int:
+    from .proof import (
+        canonical,
+        default_key_dir,
+        ensure_keypair,
+        generate_keypair,
+        load_keypair,
+        save_keypair,
+    )
+
+    key_dir = (args.key_dir or default_key_dir()).expanduser()
+    if args.force:
+        pair = generate_keypair()
+        private_path, public_path = save_keypair(pair, key_dir)
+        created = True
+    else:
+        try:
+            pair = load_keypair(key_dir)
+            private_path = key_dir / "ed25519_private.pem"
+            public_path = key_dir / "ed25519_public.pem"
+            created = False
+        except Exception:  # noqa: BLE001 - missing or unreadable key: create one
+            pair = ensure_keypair(key_dir)
+            private_path = key_dir / "ed25519_private.pem"
+            public_path = key_dir / "ed25519_public.pem"
+            created = True
+
+    public_pem = pair.public_bytes_pem().decode("ascii")
+    key_id = canonical.sha256_hex(public_pem.encode("ascii"))[:16]
+
+    if args.as_json:
+        print(json.dumps({
+            "created": created,
+            "key_dir": str(key_dir),
+            "key_id": key_id,
+            "private_key": str(private_path),
+            "public_key": str(public_path),
+        }, indent=2, ensure_ascii=False))
+    else:
+        state = "created" if created else "existing"
+        print(f"key pair: {state}")
+        print(f"key_dir: {key_dir}")
+        print(f"key_id: {key_id}")
+        print(f"public_key: {public_path}")
+        print("Keep the private key secret; share only the public key with verifiers.")
+    return 0
+
+
 def _score(args: argparse.Namespace) -> int:
     from .proof import compute_score, write_score
 
@@ -231,10 +320,15 @@ def _verify_proof(args: argparse.Namespace) -> int:
 
     artifact = args.artifact.expanduser().resolve()
     public_key_pem = args.public_key.read_text(encoding="utf-8") if args.public_key else None
+    revoked = None
+    if getattr(args, "revoked", None):
+        from .proof import load_revoked
+        revoked = load_revoked(args.revoked)
     report = verify_artifact(
         artifact,
         public_key_pem=public_key_pem,
         require_trusted_key=not args.allow_untrusted,
+        revoked_key_ids=revoked,
     )
     if args.as_json:
         print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))

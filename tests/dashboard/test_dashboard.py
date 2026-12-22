@@ -233,3 +233,37 @@ def test_run_detail_proof_tab_without_proof_shows_empty_state(tmp_path):
     response = client.get("/runs/alpha/run1?tab=proof")
     assert response.status_code == 200
     assert "No proof recorded" in response.text
+
+
+def test_concurrent_requests_are_safe(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    _write_run(tmp_path, "alpha", "run1")
+    _write_run(tmp_path, "beta", "run2", status="failed")
+    app = create_app(tmp_path)
+    client = TestClient(app)
+
+    urls = ["/", "/runs", "/compare", "/api/runs"]
+
+    def fetch(index):
+        return client.get(urls[index % len(urls)]).status_code
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        statuses = list(pool.map(fetch, range(40)))
+
+    assert all(code == 200 for code in statuses)
+
+
+def test_concurrent_scans_do_not_corrupt_state(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    for i in range(10):
+        _write_run(tmp_path, f"run{i}", f"id{i}")
+
+    def scan(_):
+        return len(data.scan_runs(tmp_path))
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        counts = list(pool.map(scan, range(30)))
+
+    assert all(count == 10 for count in counts)

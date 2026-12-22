@@ -212,3 +212,78 @@ def test_proof_contains_key_id_matching_public_key(tmp_path):
     import json as _json
     data = _json.loads((artifact / "proof.json").read_text(encoding="utf-8"))
     assert data["key_id"] == expected_key_id
+
+
+def test_cli_init_creates_keypair_and_reports_key_id(tmp_path, capsys):
+    from runproof_engine.cli import main
+
+    key_dir = tmp_path / "keys"
+    code = main(["init", "--key-dir", str(key_dir), "--json"])
+    assert code == 0
+    out = capsys.readouterr().out
+    import json as _json
+    payload = _json.loads(out)
+    assert payload["created"] is True
+    assert len(payload["key_id"]) == 16
+    assert (key_dir / "ed25519_public.pem").exists()
+    assert (key_dir / "ed25519_private.pem").exists()
+
+    # تشغيل ثانٍ: يجب أن يكتشف المفتاح الموجود
+    code2 = main(["init", "--key-dir", str(key_dir), "--json"])
+    assert code2 == 0
+    payload2 = _json.loads(capsys.readouterr().out)
+    assert payload2["created"] is False
+    assert payload2["key_id"] == payload["key_id"]
+
+
+def test_rotate_revokes_previous_key(tmp_path):
+    from runproof_engine.proof import (
+        REVOKED_FILENAME,
+        generate_keypair,
+        key_id_from_public_pem,
+        load_revoked,
+        rotate_keypair,
+        save_keypair,
+    )
+
+    key_dir = tmp_path / "keys"
+    first = generate_keypair()
+    save_keypair(first, key_dir)
+    old_key_id = key_id_from_public_pem(first.public_bytes_pem().decode("ascii"))
+
+    second = rotate_keypair(key_dir)
+    new_key_id = key_id_from_public_pem(second.public_bytes_pem().decode("ascii"))
+
+    assert old_key_id != new_key_id
+    revoked = load_revoked(key_dir / REVOKED_FILENAME)
+    assert old_key_id in revoked
+    assert new_key_id not in revoked
+
+
+def test_verify_rejects_revoked_key(tmp_path):
+    from runproof_engine.proof import (
+        REVOKED_FILENAME,
+        add_revoked,
+        create_proof,
+        generate_keypair,
+        key_id_from_public_pem,
+        load_revoked,
+        write_proof,
+    )
+
+    artifact = _make_artifact(tmp_path)
+    pair = generate_keypair()
+    key_pem = pair.public_bytes_pem().decode("ascii")
+    write_proof(artifact, create_proof(artifact, pair))
+
+    # قبل الإبطال: التحقق ينجح
+    assert verify_artifact(artifact, public_key_pem=key_pem).ok
+
+    # بعد الإبطال
+    revoked_file = tmp_path / REVOKED_FILENAME
+    add_revoked(key_id_from_public_pem(key_pem), revoked_file)
+    revoked = load_revoked(revoked_file)
+
+    report = verify_artifact(artifact, public_key_pem=key_pem, revoked_key_ids=revoked)
+    assert not report.ok
+    assert any("revoked" in e for e in report.errors)

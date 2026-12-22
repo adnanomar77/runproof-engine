@@ -8,6 +8,8 @@ module ever sends keys over the network.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,6 +23,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 DEFAULT_KEY_DIR = Path.home() / ".runproof" / "keys"
 PRIVATE_KEY_FILENAME = "ed25519_private.pem"
 PUBLIC_KEY_FILENAME = "ed25519_public.pem"
+REVOKED_FILENAME = "revoked.json"
 
 
 class ProofKeyError(RuntimeError):
@@ -116,3 +119,48 @@ def ensure_keypair(directory: Path | None = None) -> KeyPair:
         pair = generate_keypair()
         save_keypair(pair, directory)
         return pair
+
+
+def key_id_from_public_pem(public_pem: str) -> str:
+    """Return the 16-character key identifier for a public key PEM."""
+    return hashlib.sha256(public_pem.encode("ascii")).hexdigest()[:16]
+
+
+def load_revoked(path: Path) -> set[str]:
+    """Load a revocation list; return an empty set if missing or unreadable."""
+    if not path.exists():
+        return set()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return set()
+    if isinstance(data, dict) and isinstance(data.get("revoked"), list):
+        return {str(item) for item in data["revoked"] if isinstance(item, str)}
+    if isinstance(data, list):
+        return {str(item) for item in data if isinstance(item, str)}
+    return set()
+
+
+def add_revoked(key_id: str, path: Path) -> None:
+    """Add a key_id to the revocation list stored at ``path``."""
+    current = load_revoked(path)
+    current.add(key_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({"revoked": sorted(current)}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+def rotate_keypair(directory: Path | None = None) -> KeyPair:
+    """Generate a new key pair and record the previous one as revoked."""
+    target = (directory or default_key_dir()).expanduser()
+    try:
+        old = load_keypair(target)
+        old_key_id = key_id_from_public_pem(old.public_bytes_pem().decode("ascii"))
+        add_revoked(old_key_id, target / REVOKED_FILENAME)
+    except ProofKeyError:
+        pass
+    new_pair = generate_keypair()
+    save_keypair(new_pair, target)
+    return new_pair

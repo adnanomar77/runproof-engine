@@ -4,13 +4,18 @@ from __future__ import annotations
 
 from .canonical import digest, dumps, dumps_bytes, sha256_hex
 from .keys import (
+    REVOKED_FILENAME,
     KeyPair,
     ProofKeyError,
+    add_revoked,
     default_key_dir,
     ensure_keypair,
     generate_keypair,
+    key_id_from_public_pem,
     load_keypair,
     load_public_key,
+    load_revoked,
+    rotate_keypair,
     save_keypair,
 )
 from .score import EvidenceScore, Finding, compute_score, write_score
@@ -28,6 +33,7 @@ from .verify import VerificationReport, verify_artifact, verify_proof_file
 __all__ = [
     "PROOF_FILENAME",
     "PROOF_SCHEMA_VERSION",
+    "REVOKED_FILENAME",
     "ChainEntry",
     "EvidenceScore",
     "Finding",
@@ -35,6 +41,7 @@ __all__ = [
     "ProofDocument",
     "ProofKeyError",
     "VerificationReport",
+    "add_revoked",
     "build_chain",
     "compute_score",
     "create_proof",
@@ -44,8 +51,11 @@ __all__ = [
     "dumps_bytes",
     "ensure_keypair",
     "generate_keypair",
+    "key_id_from_public_pem",
     "load_keypair",
     "load_public_key",
+    "load_revoked",
+    "rotate_keypair",
     "save_keypair",
     "sha256_hex",
     "verify_artifact",

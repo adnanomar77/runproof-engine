@@ -39,6 +39,11 @@ All notable changes to this project are documented here. The format follows
   divergent steps, ordered) and a `downstream` list (steps after the primary
   divergence). `runproof diagnose` prints both in text mode and includes them
   in `--json` via `DiagnosisResult.to_dict()`. Original fields are preserved.
+- Key lifecycle: `runproof init` (create or show the signing key pair and
+  `key_id`), `runproof rotate` (generate a new pair and append the previous
+  `key_id` to `revoked.json`), and `--revoked <revoked.json>` on
+  `verify-proof` so artifacts signed with a revoked key are rejected.
+- Dashboard concurrency tests (parallel requests and parallel archive scans).
 - New extras: `dashboard`, `proof`.
 
 ### Security

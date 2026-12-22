@@ -158,6 +158,22 @@ python -m runproof_engine.proof.standalone_verify runs/demo/20261219T052217Z-150
 
 See `SECURITY.md` and `THREAT_MODEL.md` for the trust anchors and what signing does and does not guarantee.
 
+### Which verifier should I use?
+
+| Tool | Use when | Trust requirement |
+|------|----------|-------------------|
+| `runproof verify-proof` | You already have RunProof installed and want a quick check inside your workflow. | You pass `--public-key` (trusted key). |
+| `python -m runproof_engine.proof.standalone_verify` | A third party must verify an artifact **without installing RunProof**. | Python + `cryptography` only; `--public-key` is mandatory. |
+| `runproof score` | You want an **Evidence Completeness Score** to judge how much evidence the artifact carries. | `--public-key` for the trusted proof bonus; without it the score says the proof is only internally consistent. |
+
+Both verifiers are strict by design: verification without a trusted public key **fails**. Pass `--allow-untrusted` to `verify-proof` (or `require_trusted_key=False` in Python) only when you deliberately want an internal-consistency check that proves nothing about who signed the artifact.
+
+Key lifecycle:
+
+- `runproof init` — create the Ed25519 key pair in `~/.runproof/keys/` (or `--key-dir`). Prints the `key_id` (16 hex chars).
+- `runproof rotate` — generate a new pair and add the old `key_id` to `revoked.json`.
+- `runproof verify-proof <artifact> --public-key <pem> --revoked <revoked.json>` — reject artifacts signed with a revoked key.
+
 ## Local dashboard
 
 RunProof ships an optional, fully local, read-only web dashboard. It needs no cloud account, no network, and no external assets: the HTML, CSS, and server-side SVG charts are bundled with the package.

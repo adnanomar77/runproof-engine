@@ -162,6 +162,7 @@ def verify_artifact(
     *,
     public_key_pem: str | None = None,
     require_trusted_key: bool = True,
+    revoked_key_ids: set[str] | None = None,
 ) -> VerificationReport:
     """Verify an artifact's proof.json from scratch.
 
@@ -197,6 +198,17 @@ def verify_artifact(
             manifest_ok=False,
             errors=[f"cannot parse proof.json: {error}"],
         )
+
+    if revoked_key_ids:
+        doc_key_id = str(document.get("key_id", ""))
+        if doc_key_id and doc_key_id in revoked_key_ids:
+            return VerificationReport(
+                ok=False,
+                signature_ok=False,
+                chain_ok=False,
+                manifest_ok=False,
+                errors=[f"key {doc_key_id} is revoked"],
+            )
 
     signature_ok, sig_errors = verify_signature(document)
     chain_ok, chain_errors, checked = verify_chain(document, artifact_dir)
