@@ -32,6 +32,13 @@ All notable changes to this project are documented here. The format follows
     CDN.
   - Command palette (`Ctrl+K`), dark/light theme toggle, copy-path buttons.
   - Extra: `pip install "runproof-engine[dashboard]"`.
+- Dashboard: new **Proof** tab in run detail showing `key_id`, algorithm,
+  created timestamp, chain root, manifest SHA-256, covered file count, and the
+  evidence score grade when `evidence_score.json` is present.
+- Diagnostics: `diagnose_manifests` now returns a ranked `causes` list (all
+  divergent steps, ordered) and a `downstream` list (steps after the primary
+  divergence). `runproof diagnose` prints both in text mode and includes them
+  in `--json` via `DiagnosisResult.to_dict()`. Original fields are preserved.
 - New extras: `dashboard`, `proof`.
 
 ### Security

@@ -203,3 +203,33 @@ def test_trusted_host_accepts_localhost(tmp_path):
     client = TestClient(app)
     response = client.get("/", headers={"host": "localhost"})
     assert response.status_code == 200
+
+
+def test_run_detail_proof_tab_shows_key_id(tmp_path):
+    import json as _json
+
+    from runproof_engine.proof import create_proof, generate_keypair, write_proof
+
+    _write_run(tmp_path, "alpha", "run1")
+    artifact = tmp_path / "alpha" / "run1"
+    pair = generate_keypair()
+    write_proof(artifact, create_proof(artifact, pair))
+
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    response = client.get("/runs/alpha/run1?tab=proof")
+    assert response.status_code == 200
+    assert "Key ID" in response.text
+    assert "Chain root" in response.text
+    assert "Covered files" in response.text
+    proof = _json.loads((artifact / "proof.json").read_text(encoding="utf-8"))
+    assert proof["key_id"] in response.text
+
+
+def test_run_detail_proof_tab_without_proof_shows_empty_state(tmp_path):
+    _write_run(tmp_path, "alpha", "run1")
+    app = create_app(tmp_path)
+    client = TestClient(app)
+    response = client.get("/runs/alpha/run1?tab=proof")
+    assert response.status_code == 200
+    assert "No proof recorded" in response.text

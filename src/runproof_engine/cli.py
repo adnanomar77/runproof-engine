@@ -144,16 +144,17 @@ def _diagnose(args: argparse.Namespace) -> int:
         print("No diagnostic difference found.")
         return 0
     if args.as_json:
-        print(json.dumps({
-            "step": result.step_name,
-            "category": result.category,
-            "suggestion": result.suggestion,
-            "evidence": result.evidence,
-        }, indent=2, ensure_ascii=False))
+        print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
     else:
         print(f"step: {result.step_name}")
         print(f"category: {result.category}")
         print(f"suggestion: {result.suggestion}")
+        if len(result.causes) > 1:
+            print("causes:")
+            for cause in result.causes:
+                print(f"  {cause.rank}. {cause.step_name} ({cause.category})")
+        if result.downstream:
+            print(f"downstream: {', '.join(result.downstream)}")
     return 0
 
 

@@ -160,6 +160,49 @@ def _runs_content(summaries: list[data.RunSummary], root_path: str, query: str, 
     return header + form + _runs_table(filtered, root_path)
 
 
+def _proof_tab(summary: data.RunSummary, artifact_dir: Path) -> str:
+    """Render the Proof tab: signature status, key id, and evidence score."""
+    proof_path = artifact_dir / "proof.json"
+    if not proof_path.exists():
+        return render.empty_state(
+            "alert",
+            "No proof recorded",
+            "Run `runproof sign <artifact>` to create proof.json, or `runproof score <artifact>` for the evidence score.",
+        )
+
+    try:
+        proof = json.loads(proof_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return render.empty_state("alert", "Unreadable proof.json", "The proof file could not be parsed.")
+
+    chain = proof.get("chain", []) or []
+    rows = (
+        '<div class="kv">'
+        f'<div class="kv__key">Key ID</div><div class="kv__value mono">{render._e(str(proof.get("key_id", "—")))}</div>'
+        f'<div class="kv__key">Algorithm</div><div class="kv__value mono">{render._e(str(proof.get("algorithm", "—")))}</div>'
+        f'<div class="kv__key">Created</div><div class="kv__value mono">{render._e(str(proof.get("created_at", "—")))}</div>'
+        f'<div class="kv__key">Chain root</div><div class="kv__value mono">{render._e(str(proof.get("chain_root", "—")))}</div>'
+        f'<div class="kv__key">Manifest SHA-256</div><div class="kv__value mono">{render._e(str(proof.get("manifest_sha256", "—")))}</div>'
+        f'<div class="kv__key">Covered files</div><div class="kv__value mono">{len(chain)}</div>'
+        f'<div class="kv__key">Signature</div><div class="kv__value mono">{render._e(str(proof.get("signature", "—"))[:24])}…</div>'
+        "</div>"
+    )
+
+    score_html = ""
+    if summary.evidence_score is not None:
+        score_html = render.card(
+            f"Evidence Completeness · {summary.evidence_score}/100 ({summary.evidence_grade})",
+            '<p class="muted">Measures how complete the recorded evidence is; not a probability that a result is correct.</p>',
+        )
+    else:
+        score_html = render.card(
+            "Evidence Completeness",
+            '<p class="muted">No evidence_score.json recorded. Run <span class="mono">runproof score &lt;artifact&gt; --write</span>.</p>',
+        )
+
+    return render.card("Proof", rows) + score_html
+
+
 def _run_detail_content(
     loaded,
     summary: data.RunSummary,
@@ -176,6 +219,7 @@ def _run_detail_content(
         ("checks", "Checks"),
         ("environment", "Environment"),
         ("provenance", "Provenance"),
+        ("proof", "Proof"),
     ]
     tab_links = "".join(
         f'<a class="tab{" tab--active" if key == tab else ""}" '
@@ -234,6 +278,8 @@ def _run_detail_content(
             except (OSError, json.JSONDecodeError):
                 provenance = {"error": "unreadable provenance.json"}
         body = render.card("Provenance", _json_block(provenance))
+    elif tab == "proof":
+        body = _proof_tab(summary, Path(summary.artifact_dir))
     else:
         body = render.card(
             "Overview",

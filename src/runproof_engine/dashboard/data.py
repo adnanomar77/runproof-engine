@@ -34,6 +34,10 @@ class RunSummary:
     error: str | None
     has_provenance: bool
     has_integrity: bool
+    has_proof: bool = False
+    proof_key_id: str | None = None
+    evidence_score: int | None = None
+    evidence_grade: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -50,6 +54,10 @@ class RunSummary:
             "error": self.error,
             "has_provenance": self.has_provenance,
             "has_integrity": self.has_integrity,
+            "has_proof": self.has_proof,
+            "proof_key_id": self.proof_key_id,
+            "evidence_score": self.evidence_score,
+            "evidence_grade": self.evidence_grade,
         }
 
 
@@ -73,9 +81,28 @@ def load_manifest(manifest_path: Path) -> dict[str, Any]:
     return data
 
 
+def _read_json_file(path: Path) -> dict[str, Any] | None:
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _read_proof_key_id(artifact_dir: Path) -> str | None:
+    proof = _read_json_file(artifact_dir / "proof.json")
+    if not proof:
+        return None
+    key_id = proof.get("key_id")
+    return str(key_id) if key_id else None
+
+
 def summarize(manifest: dict[str, Any], artifact_dir: Path) -> RunSummary:
     """Build a RunSummary from a parsed manifest and its on-disk location."""
     run_info = manifest.get("run", {}) or {}
+    evidence = _read_json_file(artifact_dir / "evidence_score.json")
     return RunSummary(
         name=str(run_info.get("name", artifact_dir.parent.name)),
         run_id=str(run_info.get("run_id", artifact_dir.name)),
@@ -90,6 +117,10 @@ def summarize(manifest: dict[str, Any], artifact_dir: Path) -> RunSummary:
         error=run_info.get("error"),
         has_provenance=(artifact_dir / "provenance.json").exists(),
         has_integrity=(artifact_dir / "integrity.json").exists(),
+        has_proof=(artifact_dir / "proof.json").exists(),
+        proof_key_id=_read_proof_key_id(artifact_dir),
+        evidence_score=evidence.get("score") if isinstance(evidence, dict) else None,
+        evidence_grade=evidence.get("grade") if isinstance(evidence, dict) else None,
     )
 
 
