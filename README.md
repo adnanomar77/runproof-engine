@@ -1,4 +1,9 @@
-﻿# RunProof
+# RunProof
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/adnanomar77/runproof-engine/main/logo.jpg" alt="RunProof logo" width="200">
+</p>
+
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22072586.svg)](https://doi.org/10.5281/zenodo.22072586)
 
@@ -209,7 +214,20 @@ RunProof records metadata and hashes by default. Full input copying is opt-in. S
 
 ## Project status
 
-The current repository implements the local core, automatic observation, provenance graph, environment lock, distributed trace context, and optional real-library integrations. It remains useful without a cloud account or a specific AI provider. Automatic observation still has explicit coverage boundaries; it is not a universal sandbox or a guarantee of perfect replay for arbitrary Python.
+**0.4.0 — production-ready within its scope.** The library is no longer a
+prototype: it ships a stable local core (recording, automatic observation,
+provenance, environment lock, distributed tracing, adapters), an explainable
+diff with ranked causal diagnosis, and cryptographic proof integrity
+(Ed25519 signatures, full-artifact hash chain, key rotation with revocation,
+an independent verifier, and an Evidence Completeness Score).
+
+It remains useful without a cloud account, a server, or a specific AI
+provider. Being production-ready does **not** mean it does everything:
+automatic observation has explicit coverage boundaries, it is not a sandbox,
+and it does not guarantee bit-perfect replay for arbitrary Python. Proof
+Integrity establishes *who signed* an artifact and that it was not modified
+after signing — it is not a SLSA attestation and makes no claim about the
+correctness of the recorded result. See `SECURITY.md` and `THREAT_MODEL.md`.
 
 ## License
 

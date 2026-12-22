@@ -44,6 +44,9 @@ All notable changes to this project are documented here. The format follows
   `key_id` to `revoked.json`), and `--revoked <revoked.json>` on
   `verify-proof` so artifacts signed with a revoked key are rejected.
 - Dashboard concurrency tests (parallel requests and parallel archive scans).
+- README: added the project logo and rewrote "Project status" to state
+  0.4.0 is production-ready within its scope (not a prototype, not a sandbox,
+  not SLSA).
 - New extras: `dashboard`, `proof`.
 
 ### Security
