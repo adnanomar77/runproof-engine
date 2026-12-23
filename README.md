@@ -1,8 +1,6 @@
 # RunProof
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/adnanomar77/runproof-engine/main/logo.jpg" alt="RunProof logo" width="200">
-</p>
+![RunProof logo](https://raw.githubusercontent.com/adnanomar77/runproof-engine/main/logo.jpg)
 
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22072586.svg)](https://doi.org/10.5281/zenodo.22072586)

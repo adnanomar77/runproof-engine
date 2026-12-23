@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-23
+
+### Fixed
+
+- README: replaced the HTML-centered logo block with standard Markdown image
+  syntax so PyPI's `readme_renderer` keeps the logo when rendering the project
+  page. 0.4.0's HTML block was stripped by PyPI (logo and DOI badge were not
+  visible on the PyPI project page).
+
 ## [0.4.0] - 2026-12-22
 
 ### Added
@@ -136,7 +145,8 @@ This release contains the first complete local core of RunProof: named run conte
 
 The core intentionally does not pretend to instrument arbitrary Python automatically or to reproduce arbitrary runtime state without a workflow runner. Cloud publishing, package installation, shell execution, and specialized adapters remain explicit extension points protected by policy.
 
-[Unreleased]: https://github.com/adnanomar77/runproof-engine/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/adnanomar77/runproof-engine/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/adnanomar77/runproof-engine/releases/tag/v0.4.1
 [0.4.0]: https://github.com/adnanomar77/runproof-engine/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/adnanomar77/runproof-engine/releases/tag/v0.3.0
 [0.2.0]: https://github.com/adnanomar77/runproof-engine/releases/tag/v0.2.0
