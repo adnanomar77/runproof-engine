@@ -287,3 +287,34 @@ def test_verify_rejects_revoked_key(tmp_path):
     report = verify_artifact(artifact, public_key_pem=key_pem, revoked_key_ids=revoked)
     assert not report.ok
     assert any("revoked" in e for e in report.errors)
+
+
+def test_evidence_score_file_does_not_break_chain(tmp_path):
+    import json as _json
+
+    artifact = _make_artifact(tmp_path)
+    pair = generate_keypair()
+    key_pem = pair.public_bytes_pem().decode("ascii")
+    write_proof(artifact, create_proof(artifact, pair))
+
+    # محاكاة `runproof score --write` بعد التوقيع
+    (artifact / "evidence_score.json").write_text(
+        _json.dumps({"score": 90, "grade": "A"}), encoding="utf-8"
+    )
+
+    report = verify_artifact(artifact, public_key_pem=key_pem)
+    assert report.ok
+    assert report.chain_ok
+
+
+def test_arbitrary_extra_file_still_breaks_chain(tmp_path):
+    artifact = _make_artifact(tmp_path)
+    pair = generate_keypair()
+    key_pem = pair.public_bytes_pem().decode("ascii")
+    write_proof(artifact, create_proof(artifact, pair))
+
+    (artifact / "unexpected.json").write_text("{}", encoding="utf-8")
+    report = verify_artifact(artifact, public_key_pem=key_pem)
+    assert not report.ok
+    assert not report.chain_ok
+    assert any("unexpected.json" in e for e in report.errors)

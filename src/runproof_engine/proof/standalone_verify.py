@@ -114,7 +114,7 @@ def verify_chain(document: dict, artifact_dir: Path) -> tuple[bool, list[str], i
             if not path.is_file():
                 continue
             relative = path.relative_to(artifact_dir).as_posix()
-            if relative == "proof.json":
+            if relative in {"proof.json", "evidence_score.json"}:
                 continue
             if relative not in covered:
                 errors.append(f"file not covered by chain: {relative}")

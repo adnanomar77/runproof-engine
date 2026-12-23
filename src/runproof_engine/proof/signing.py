@@ -37,7 +37,7 @@ _CHAIN_FILE_ORDER = (
 
 # Files that must never be part of the chain: the proof signs the chain, so it
 # cannot contain itself.
-_CHAIN_EXCLUDED = {"proof.json"}
+_CHAIN_EXCLUDED = {"proof.json", "evidence_score.json"}
 
 
 @dataclass

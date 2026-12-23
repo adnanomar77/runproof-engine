@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-23
+
+### Fixed
+
+- `runproof score --write` no longer invalidates an existing proof. The
+  derived `evidence_score.json` file is now excluded from the hash chain
+  coverage check, alongside `proof.json` itself, in both `verify_artifact`
+  and the standalone verifier. Any other unexpected file still breaks the
+  chain.
+
 ## [0.4.1] - 2026-12-23
 
 ### Fixed
@@ -145,7 +155,8 @@ This release contains the first complete local core of RunProof: named run conte
 
 The core intentionally does not pretend to instrument arbitrary Python automatically or to reproduce arbitrary runtime state without a workflow runner. Cloud publishing, package installation, shell execution, and specialized adapters remain explicit extension points protected by policy.
 
-[Unreleased]: https://github.com/adnanomar77/runproof-engine/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/adnanomar77/runproof-engine/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/adnanomar77/runproof-engine/releases/tag/v0.4.2
 [0.4.1]: https://github.com/adnanomar77/runproof-engine/releases/tag/v0.4.1
 [0.4.0]: https://github.com/adnanomar77/runproof-engine/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/adnanomar77/runproof-engine/releases/tag/v0.3.0
