@@ -1,12 +1,14 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("httpx2")
+
 from fastapi.testclient import TestClient
 
 from runproof_engine.dashboard import charts, data
 from runproof_engine.dashboard.app import create_app
-
-pytest.importorskip("fastapi")
 
 
 def _make_manifest(name: str, run_id: str, status: str = "verified") -> dict:
