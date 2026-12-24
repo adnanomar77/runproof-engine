@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-25
+
+### Fixed
+
+- `dashboard.data.find_run` now rejects any `name` or `run_id` containing a
+  path separator (`/` or `\`), `.`/`..`, or a drive prefix, on every
+  platform. Previously a Windows-style input like `..\outside` was treated
+  as a literal folder name on Linux and could fall back to a `run_id` match,
+  causing the path-traversal test to fail on Linux CI.
+
+### CI
+
+- The test matrix installs the `dashboard` extra and `httpx2` so the
+  dashboard tests actually run in CI (previously they were skipped).
+
 ## [0.4.2] - 2026-12-23
 
 ### Fixed
@@ -155,7 +170,8 @@ This release contains the first complete local core of RunProof: named run conte
 
 The core intentionally does not pretend to instrument arbitrary Python automatically or to reproduce arbitrary runtime state without a workflow runner. Cloud publishing, package installation, shell execution, and specialized adapters remain explicit extension points protected by policy.
 
-[Unreleased]: https://github.com/adnanomar77/runproof-engine/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/adnanomar77/runproof-engine/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/adnanomar77/runproof-engine/releases/tag/v0.4.3
 [0.4.2]: https://github.com/adnanomar77/runproof-engine/releases/tag/v0.4.2
 [0.4.1]: https://github.com/adnanomar77/runproof-engine/releases/tag/v0.4.1
 [0.4.0]: https://github.com/adnanomar77/runproof-engine/compare/v0.3.0...v0.4.0

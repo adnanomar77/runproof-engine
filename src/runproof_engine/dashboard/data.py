@@ -145,6 +145,15 @@ def scan_runs(root: Path) -> list[RunSummary]:
     return summaries
 
 
+def _is_safe_segment(segment: str) -> bool:
+    """Return True when ``segment`` is a single safe path component."""
+    if not segment or segment in {".", ".."}:
+        return False
+    if "/" in segment or "\\" in segment:
+        return False
+    return ":" not in segment
+
+
 def find_run(root: Path, name: str, run_id: str) -> Path | None:
     """Locate a run's artifact directory by (name, run_id).
 
@@ -152,6 +161,8 @@ def find_run(root: Path, name: str, run_id: str) -> Path | None:
     as untrusted input. The resolved candidate must stay inside ``root``;
     anything that escapes via ``..`` or an absolute segment is rejected.
     """
+    if not _is_safe_segment(name) or not _is_safe_segment(run_id):
+        return None
     root = root.expanduser().resolve()
     try:
         candidate = (root / name / run_id).resolve()
